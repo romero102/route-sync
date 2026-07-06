@@ -91,25 +91,72 @@ export class UserService {
     });
   }
 
-  async deleteUser(id: string): Promise<User> {
+  async removeUser(id: string): Promise<User> {
+    // 1. Buscar recurso
     const user = await this.prisma.user.findUnique({
       where: {
         id,
       },
+
+      include: {
+        driver: true,
+      },
     });
 
+    // 2. Validar existencia
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    return this.prisma.user.update({
-      where: {
-        id,
-      },
+    // 3. Validar estado
+    if (user.deletedAt) {
+      throw new ConflictException('User is already removed');
+    }
 
-      data: {
-        deletedAt: new Date(),
-      },
+    // 4. Preparar datos
+    const deletedAt = new Date();
+
+    // 5. Ejecutar transacción
+    return this.prisma.$transaction(async (tx) => {
+      const updatedUser = await tx.user.update({
+        where: {
+          id,
+        },
+
+        data: {
+          deletedAt,
+        },
+      });
+
+      // Si el usuario es conductor,
+      // también se desactiva el conductor y sus vehículos.
+      if (user.driver) {
+        await tx.driver.update({
+          where: {
+            id: user.driver.id,
+          },
+
+          data: {
+            deletedAt,
+            isAvailable: false,
+          },
+        });
+
+        await tx.vehicle.updateMany({
+          where: {
+            driverId: user.driver.id,
+            deletedAt: null,
+          },
+
+          data: {
+            deletedAt,
+            isActive: false,
+          },
+        });
+      }
+
+      // 6. Retornar resultado
+      return updatedUser;
     });
   }
 

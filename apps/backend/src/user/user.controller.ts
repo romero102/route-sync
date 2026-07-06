@@ -1,13 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Put,
-  Delete,
-  Body,
-  Param,
-  Patch,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Patch } from '@nestjs/common';
 
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -32,7 +23,7 @@ export class UserController {
     return this.userService.getUserById(id);
   }
 
-  @Put(':id')
+  @Patch(':id')
   async updateUser(
     @Param('id')
     id: string,
@@ -43,12 +34,12 @@ export class UserController {
     return this.userService.updateUser(id, dto);
   }
 
-  @Delete(':id')
-  async deleteUser(
+  @Patch(':id/remove')
+  async removeUser(
     @Param('id')
     id: string,
   ) {
-    return this.userService.deleteUser(id);
+    return this.userService.removeUser(id);
   }
 
   @Patch(':id/restore')
